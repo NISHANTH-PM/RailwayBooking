@@ -129,6 +129,84 @@ Follow the prompts to select a train, boarding station, destination station, coa
 
 Choose option **6**, select the train and journey section, choose a coach, and enter the number of counters and customer names. The simulator distributes customers across counter threads and starts them together. Successful and failed bookings are counted and displayed.
 
+## Project Flow
+
+The application follows a menu-driven workflow. The user interacts with the console interface in `Main.java`, while `BookingService` coordinates booking and cancellation operations across the train, coach, and ticket classes.
+
+### Overall Application Flow
+
+```mermaid
+flowchart TD
+    A([Start]) --> B[Initialize sample trains and BookingService]
+    B --> C[Display main menu]
+    C --> D{User choice}
+    D -->|1| E[Display routes and seat availability]
+    D -->|2| F[Book a ticket]
+    D -->|3| G[Cancel ticket using PNR]
+    D -->|4| H[Display seat map]
+    D -->|5| I[Display active bookings]
+    D -->|6| J[Run concurrent booking simulation]
+    D -->|0| K([Exit])
+    E --> C
+    F --> C
+    G --> C
+    H --> C
+    I --> C
+    J --> C
+```
+
+### Ticket Booking Flow
+
+1. The user selects a train, boarding station, destination station, and coach type.
+2. The application validates the station selection and passenger name.
+3. `BookingService` validates the station codes and confirms that the destination comes after the boarding station on the selected route.
+4. The selected `Coach` searches for a seat that is free across every leg of the requested journey section.
+5. The seat allocation method is synchronized, preventing concurrent threads from booking the same seat on overlapping journey legs.
+6. A unique PNR is generated, and the appropriate ticket subtype is created based on the selected coach.
+7. The ticket and its associated train are stored in the active booking maps.
+8. The booking confirmation, including the PNR, seat number, route, and calculated fare, is displayed.
+
+```mermaid
+flowchart TD
+    A([User selects Book Ticket]) --> B[Select train and journey section]
+    B --> C[Select coach and enter passenger name]
+    C --> D[BookingService validates route and station codes]
+    D --> E{Valid request?}
+    E -->|No| F[Display validation error]
+    E -->|Yes| G[Coach searches for a free seat]
+    G --> H{Seat available?}
+    H -->|No| I[Raise SeatUnavailableException]
+    H -->|Yes| J[Reserve seat for selected route legs]
+    J --> K[Generate unique PNR]
+    K --> L[Create coach-specific Ticket object]
+    L --> M[Store ticket and train reference]
+    M --> N[Display booking confirmation]
+    F --> O([Return to menu])
+    I --> O
+    N --> O
+```
+
+### Ticket Cancellation Flow
+
+1. The user enters the PNR of the ticket to cancel.
+2. `BookingService` validates the PNR format and looks up the active booking.
+3. If no matching booking exists, an `InvalidPNRException` is raised.
+4. For a valid booking, the associated seat is released for the ticket's journey section.
+5. The application selects the appropriate refund handler: premium cancellation for AC tickets or economy cancellation for Sleeper and General tickets.
+6. The refund is calculated and displayed, and the booking is removed from the active booking records.
+
+### Concurrent Booking Flow
+
+When the user selects the concurrent simulation:
+
+1. Customer names are collected and distributed across the requested number of booking counters.
+2. A separate `BookingCounter` thread is created for each counter.
+3. All threads wait on a shared `CountDownLatch`.
+4. The latch is released so the counters begin processing their queues.
+5. Each counter calls the same `BookingService` to book seats.
+6. Synchronized seat allocation ensures that overlapping journeys cannot reserve the same seat simultaneously.
+7. `AtomicInteger` counters track successful and failed bookings, and the final totals are displayed.
+
 ## Object-Oriented and Java Concepts Demonstrated
 
 - **Abstraction and inheritance:** `Ticket` is an abstract base class extended by the four ticket classes.
