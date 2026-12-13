@@ -1,11 +1,13 @@
 package railway;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Scanner;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
 import railway.booking.*;
 import railway.exceptions.*;
 import railway.trains.*;
-
-import java.util.Scanner;
-import java.util.concurrent.atomic.AtomicInteger;
 
 public class Main {
     private static final Scanner sc = new Scanner(System.in);
@@ -42,8 +44,13 @@ public class Main {
                 case 4: {
                     Train tr = pickTrain();
                     if (tr == null) break;
+                    int[] section = pickSection(tr);
+                    if (section == null) break;
                     CoachType ct = pickCoach();
-                    if (ct != null) System.out.println(tr.getCoach(ct).seatMap());
+                    if (ct != null) {
+                        System.out.println(tr.getStationName(section[0]) + " -> " + tr.getStationName(section[1]));
+                        System.out.println(tr.getCoach(ct).seatMap(section[0], section[1]));
+                    }
                     break;
                 }
                 case 5: listBookings(service); break;
@@ -57,13 +64,9 @@ public class Main {
     private static void bookTicket(BookingService service) {
         Train train = pickTrain();
         if (train == null) return;
-        train.printRoute();
-        int from = readInt("Select boarding station (number): ") - 1;
-        int to = readInt("Select destination station (number): ") - 1;
-        if (from < 0 || to < 0 || from >= train.getStationCount() || to >= train.getStationCount()) {
-            System.out.println("Invalid station selection."); return;
-        }
-        if (from >= to) { System.out.println("Destination must come after boarding station."); return; }
+        int[] section = pickSection(train);
+        if (section == null) return;
+        int from = section[0], to = section[1];
         CoachType type = pickCoach();
         if (type == null) return;
         System.out.print("Passenger name: ");
@@ -98,22 +101,55 @@ public class Main {
     private static void simulate(BookingService service) {
         Train train = pickTrain();
         if (train == null) return;
+        int[] section = pickSection(train);
+        if (section == null) return;
         CoachType type = pickCoach();
         if (type == null) return;
         int counters = readInt("Number of counters (threads): ");
-        int attempts = readInt("Booking attempts per counter: ");
-        if (counters <= 0 || attempts <= 0) { System.out.println("Values must be positive."); return; }
+        if (counters <= 0) { System.out.println("Value must be positive."); return; }
+
+        System.out.println("Enter customer names, one per line (blank line to finish):");
+        List<String> names = new ArrayList<>();
+        while (true) {
+            System.out.print("  Customer " + (names.size() + 1) + ": ");
+            String name = sc.nextLine().trim();
+            if (name.isEmpty()) break;
+            names.add(name);
+        }
+        if (names.isEmpty()) { System.out.println("No customers entered."); return; }
+        counters = Math.min(counters, names.size()); // no idle counters
+
+        // Deal customers to counters in turn
+        List<List<String>> queues = new ArrayList<>();
+        for (int i = 0; i < counters; i++) queues.add(new ArrayList<>());
+        for (int i = 0; i < names.size(); i++) queues.get(i % counters).add(names.get(i));
+
         AtomicInteger ok = new AtomicInteger(), fail = new AtomicInteger();
+        CountDownLatch startSignal = new CountDownLatch(1);
         Thread[] threads = new Thread[counters];
         for (int i = 0; i < counters; i++) {
             threads[i] = new Thread(new BookingCounter("Counter-" + (i + 1), service, train, type,
-                    attempts, ok, fail));
+                    train.getStationCode(section[0]), train.getStationCode(section[1]),
+                    queues.get(i), startSignal, ok, fail));
             threads[i].start();
         }
+        startSignal.countDown();
         for (Thread t : threads) {
             try { t.join(); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         }
         System.out.println("Successful: " + ok + ", Failed: " + fail);
+    }
+
+    /** Returns {fromIndex, toIndex}, or null if the choice is invalid. */
+    private static int[] pickSection(Train train) {
+        train.printRoute();
+        int from = readInt("Select boarding station (number): ") - 1;
+        int to = readInt("Select destination station (number): ") - 1;
+        if (from < 0 || to < 0 || from >= train.getStationCount() || to >= train.getStationCount()) {
+            System.out.println("Invalid station selection."); return null;
+        }
+        if (from >= to) { System.out.println("Destination must come after boarding station."); return null; }
+        return new int[] {from, to};
     }
 
     private static Train pickTrain() {

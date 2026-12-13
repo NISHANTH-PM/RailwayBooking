@@ -23,6 +23,8 @@ public abstract class Ticket {
     public abstract double calculateFare();
 
     public String getPnr() { return pnr; }
+    public String getFromStation() { return fromStation; }
+    public String getToStation() { return toStation; }
     public CoachType getCoachType() { return coachType; }
     public int getSeatNo() { return seatNo; }
     public void setTrainInfo(String trainInfo) { this.trainInfo = trainInfo; }

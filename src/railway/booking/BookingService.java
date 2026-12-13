@@ -32,7 +32,7 @@ public class BookingService {
             throw new IllegalArgumentException("Destination must come after source on this train's route");
         int km = train.getKm(ti) - train.getKm(fi); // predefined distance
 
-        int seat = train.getCoach(type).bookSeat();
+        int seat = train.getCoach(type).bookSeat(fi, ti);
         String pnr = PNRGenerator.generate();
         Ticket ticket;
         switch (type) {
@@ -55,7 +55,8 @@ public class BookingService {
         Ticket t = bookings.remove(key);
         Train train = pnrToTrain.remove(key);
         if (t == null || train == null) throw new InvalidPNRException("No booking found for PNR " + pnr);
-        train.getCoach(t.getCoachType()).releaseSeat(t.getSeatNo());
+        train.getCoach(t.getCoachType()).releaseSeat(t.getSeatNo(),
+                train.indexOf(t.getFromStation()), train.indexOf(t.getToStation()));
         Refundable handler = (t instanceof AC1Tier || t instanceof AC2Tier)
                 ? new PremiumCancellationHandler() : new EconomyCancellationHandler();
         return handler.calculateRefund(t);

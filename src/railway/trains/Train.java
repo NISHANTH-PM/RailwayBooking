@@ -17,7 +17,7 @@ public class Train {
         this.stationCodes = codes;
         this.stationNames = names;
         this.kmMarks = kmMarks;
-        for (CoachType t : CoachType.values()) coaches.put(t, new Coach(t));
+        for (CoachType t : CoachType.values()) coaches.put(t, new Coach(t, codes.length));
     }
 
     public Coach getCoach(CoachType type) { return coaches.get(type); }
@@ -42,9 +42,9 @@ public class Train {
     }
 
     public void printAvailability() {
-        System.out.println("Train " + number + " " + name + " availability:");
+        System.out.println("Train " + number + " " + name + " availability (seats free for the full route):");
         for (Coach c : coaches.values())
             System.out.printf("  %-16s %d/%d%n", c.getType().getDisplayName(),
-                    c.getAvailable(), c.getType().getCapacity());
+                    c.getAvailable(0, stationCodes.length - 1), c.getType().getCapacity());
     }
 }
